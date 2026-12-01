@@ -104,6 +104,16 @@ login(credentials, (err, api) => {
 
 *Alternative:* You can use browser extensions like [c3c-fbstate](https://github.com/lequanglam/c3c-fbstate) to manually extract your `fbstate.json` (appstate) directly from your browser.
 
+**Keeping the saved session fresh:** Facebook rotates session cookies in its responses while you are logged in. If you only save the appState once at login, the file slowly goes stale and is eventually rejected. Register `api.onAppStateChange` to be notified whenever the stored cookies actually rotate, and persist them again:
+
+```javascript
+api.onAppStateChange((appState) => {
+    fs.writeFileSync(appstate.json, JSON.stringify(appState));
+});
+```
+
+The listener can also be passed as a login option (`login(credentials, { onAppStateChange }, callback)`). It fires at most once per actual cookie change and never for requests that leave the session untouched.
+
 ## Architecture Overview
 
 This library essentially functions as a headless Facebook web client.
