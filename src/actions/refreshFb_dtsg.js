@@ -3,6 +3,33 @@
 const utils = require("../utils");
 var log = require("npmlog");
 
+// The fb_dtsg token used to ship as a hidden form field on m.facebook.com.
+// That host now redirects to a generic error page, and current pages carry
+// the token in their JSON bootstrap data instead. Try every known shape.
+function extractFbDtsg(html) {
+  if (!html) return null;
+  const legacy = utils.getFrom(html, 'name="fb_dtsg" value="', '"');
+  if (legacy) return legacy;
+  const patterns = [
+    /"dtsg":\{"token":"([^"]+)"/,
+    /DTSGInitialData",\[\],\{"token":"([^"]+)"/,
+    /"fb_dtsg":"([^"]+)"/,
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// jazoest is derived from the token: "2" followed by the sum of the
+// token's char codes (the same derivation the web client applies).
+function deriveJazoest(fb_dtsg) {
+  let sum = 0;
+  for (let i = 0; i < fb_dtsg.length; i++) sum += fb_dtsg.charCodeAt(i);
+  return "2" + sum;
+}
+
 module.exports = function (defaultFuncs, api, ctx) {
  /**
    * Refreshes the fb_dtsg and jazoest values.
@@ -48,14 +75,21 @@ module.exports = function (defaultFuncs, api, ctx) {
 
     if (Object.keys(obj).length == 0) {
       utils
-        .get("https://m.facebook.com/", ctx.jar, null, ctx.globalOptions, {
+        .get("https://www.facebook.com/", ctx.jar, null, ctx.globalOptions, {
           noRef: true,
+          // The homepage is only served to full browser-style navigation
+          // requests; anything else gets an empty body back.
+          requestKind: "navigation",
         })
         .then(function (resData) {
           const html = resData.body;
-          const fb_dtsg = utils.getFrom(html, 'name="fb_dtsg" value="', '"');
-          const jazoest = utils.getFrom(html, 'name="jazoest" value="', '"');
+          const fb_dtsg = extractFbDtsg(html);
+          let jazoest = utils.getFrom(html, 'name="jazoest" value="', '"');
+          if (!jazoest && fb_dtsg) jazoest = deriveJazoest(fb_dtsg);
           if (!fb_dtsg) {
+            if (process.env.FCA_DTSG_DEBUG) {
+              require("fs").writeFileSync(process.env.FCA_DTSG_DEBUG, html || "");
+            }
             throw new Error(
               "Could not find fb_dtsg in HTML after requesting https://www.facebook.com/",
             );
