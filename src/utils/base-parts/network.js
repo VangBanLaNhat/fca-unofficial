@@ -38,6 +38,15 @@ function getHeaders(url, options, ctx, customHeader) {
     requestKind = "navigation";
   }
 
+  // Client hints must describe the same browser as the User-Agent string.
+  // Hardcoding them (Windows / v157) contradicts randomUserAgent picks such
+  // as the Mac or Chrome 156 variants: an easy fingerprint mismatch.
+  var uaMajor = (String(userAgent || "").match(/Chrome\/(\d+)/) || [])[1] || "157";
+  var uaPlatform = "\"Windows\"";
+  if (/Macintosh|Mac OS X/.test(userAgent || "")) uaPlatform = "\"macOS\"";
+  else if (/Linux/.test(userAgent || "")) uaPlatform = "\"Linux\"";
+  var uaMobile = /Mobile/.test(userAgent || "") ? "?1" : "?0";
+
   var headers = {
     host: host,
     "accept-language": "en-US,en;q=0.9",
@@ -45,9 +54,9 @@ function getHeaders(url, options, ctx, customHeader) {
     connection: "keep-alive",
     "accept-encoding": "gzip, deflate",
     "Sec-Fetch-Site": "same-origin",
-    "Sec-CH-UA": "\"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\", \"Not-A.Brand\";v=\"24\"",
-    "Sec-CH-UA-Mobile": "?0",
-    "Sec-CH-UA-Platform": "\"Windows\"",
+    "Sec-CH-UA": "\"Google Chrome\";v=\"" + uaMajor + "\", \"Chromium\";v=\"" + uaMajor + "\", \"Not-A.Brand\";v=\"24\"",
+    "Sec-CH-UA-Mobile": uaMobile,
+    "Sec-CH-UA-Platform": uaPlatform,
     "User-Agent": userAgent
   };
 
