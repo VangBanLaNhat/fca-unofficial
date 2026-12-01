@@ -355,8 +355,21 @@ function buildAPI(globalOptions, html, jar) {
         }
         log.info("login", `[Unused] Polling endpoint: ${legacyFBMQTTMatch[6]}`);
       } else {
-        log.warn("login", "Cannot get MQTT region & sequence ID.");
-        noMqttData = html;
+        // Current format (2026): Relay-style array holding a quoted JSON
+        // object, e.g. ["MqttWebConfig",[],{"fbid":"123","appID":219994525426954,
+        // "endpoint":"wss:\/\/edge-chat.facebook.com\/chat?region=hil",...}].
+        // It carries no iris seq id; listenMqtt fetches that via getSeqID.
+        let relayFBMQTTMatch = html.match(/\["MqttWebConfig",\[\],\{.{0,200}?"endpoint":"(.+?)"/);
+        if (relayFBMQTTMatch) {
+          mqttEndpoint = relayFBMQTTMatch[1].replace(/\\\//g, "/");
+          region = getRegionFromEndpoint(mqttEndpoint);
+          if (region) {
+            log.info("login", `Got this account's message region: ${region}`);
+          }
+        } else {
+          log.warn("login", "Cannot get MQTT region & sequence ID.");
+          noMqttData = html;
+        }
       }
     }
   }
