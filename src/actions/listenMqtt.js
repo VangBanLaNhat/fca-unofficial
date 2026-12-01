@@ -199,6 +199,17 @@ function listenMqtt(defaultFuncs, api, ctx, globalCallback) {
 			try {
 				jsonMessage = JSON.parse(message.toString());
 			} catch (err) {
+				// Facebook answers a stale sync cursor with a plain-text
+				// control string instead of a JSON delta batch. The sync
+				// stream is dead after that: reconnect so a fresh seq id
+				// and sync token are negotiated instead of waiting forever
+				// for deltas that never come.
+				if (message.toString() === "IRIS_CURSOR_LIMIT") {
+					log.warn("listenMqtt", "Sync cursor limit hit; reconnecting for a fresh sync");
+					cleanupMqttClient();
+					scheduleReconnect();
+					return;
+				}
 				log.error("listenMqtt", err);
 				return;
 			}
