@@ -43,7 +43,7 @@ function getHeaders(url, options, ctx, customHeader) {
     "accept-language": "en-US,en;q=0.9",
     referer: "https://www.facebook.com/",
     connection: "keep-alive",
-    "accept-encoding": "gzip, deflate, br",
+    "accept-encoding": "gzip, deflate",
     "Sec-Fetch-Site": "same-origin",
     "Sec-CH-UA": "\"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\", \"Not-A.Brand\";v=\"24\"",
     "Sec-CH-UA-Mobile": "?0",
