@@ -105,8 +105,10 @@ function listenMqtt(defaultFuncs, api, ctx, globalCallback) {
 
 	var options = {
 		clientId: ctx.mqttClientId,
-		protocolId: 'MQTT',
-		protocolVersion: 4,
+		// edge-chat only accepts the legacy MQTT 3.1 dialect: a 3.1.1
+		// ("MQTT", v4) CONNECT is dropped by the server without a CONNACK.
+		protocolId: 'MQIsdp',
+		protocolVersion: 3,
 		username: JSON.stringify(username),
 		clean: true,
 		wsOptions: {
