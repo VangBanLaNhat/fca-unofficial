@@ -108,6 +108,50 @@ function isReadableStream(obj) {
   );
 }
 
+function collectAppStateCookies(jar) {
+  return jar
+    .getCookies("https://www.facebook.com")
+    .concat(jar.getCookies("https://facebook.com"))
+    .concat(jar.getCookies("https://www.messenger.com"));
+}
+
+function snapshotAppState(jar) {
+  try {
+    return JSON.stringify(
+      collectAppStateCookies(jar).map(function (cookie) {
+        return [cookie.key, cookie.value];
+      })
+    );
+  } catch (e) {
+    return null;
+  }
+}
+
+// Session cookies rotate as Facebook answers requests (Set-Cookie) and
+// the jar silently captures the new values. A caller who loaded the
+// appState from disk would otherwise keep reusing the stale snapshot
+// until Facebook rejects it outright. Notify registered listeners
+// whenever the stored appState actually changes so they can persist
+// the rotated cookies.
+function notifyAppStateChanged(jar, ctx) {
+  if (!ctx || !ctx.appStateChangeListeners || ctx.appStateChangeListeners.length === 0) {
+    return;
+  }
+  var snapshot = snapshotAppState(jar);
+  if (snapshot === null || snapshot === ctx.appStateSnapshot) {
+    return;
+  }
+  ctx.appStateSnapshot = snapshot;
+  var appState = collectAppStateCookies(jar);
+  ctx.appStateChangeListeners.slice().forEach(function (listener) {
+    try {
+      listener(appState);
+    } catch (e) {
+      // A broken listener must not break the request that triggered it.
+    }
+  });
+}
+
 function get(url, jar, qs, options, ctx, customHeader) {
   if (getType(qs) === "Object") {
     for (var prop in qs) {
@@ -127,6 +171,7 @@ function get(url, jar, qs, options, ctx, customHeader) {
   };
 
   return request(op).then(function (res) {
+    notifyAppStateChanged(jar, ctx);
     return res[0];
   });
 }
@@ -148,6 +193,7 @@ function post(url, jar, form, options, ctx, customHeader) {
   };
 
   return request(op).then(function (res) {
+    notifyAppStateChanged(jar, ctx);
     return res[0];
   });
 }
@@ -180,6 +226,7 @@ function postFormData(url, jar, form, qs, options, ctx) {
   };
 
   return request(op).then(function (res) {
+    notifyAppStateChanged(jar, ctx);
     return res[0];
   });
 }
@@ -191,5 +238,7 @@ module.exports = {
   get,
   post,
   postFormData,
+  snapshotAppState,
+  notifyAppStateChanged,
   getJar: request.jar
 };

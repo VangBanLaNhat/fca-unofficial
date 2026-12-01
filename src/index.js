@@ -217,6 +217,11 @@ function setOptions(globalOptions, options) {
         log.level = options.logLevel;
         globalOptions.logLevel = options.logLevel;
         break;
+      case 'onAppStateChange':
+        if (typeof options.onAppStateChange === "function") {
+          globalOptions.onAppStateChange = options.onAppStateChange;
+        }
+        break;
       case 'logRecordSize':
         log.maxRecordSize = options.logRecordSize;
         globalOptions.logRecordSize = options.logRecordSize;
@@ -390,6 +395,8 @@ function buildAPI(globalOptions, html, jar) {
     jar: jar,
     clientID: clientID,
     globalOptions: globalOptions,
+    appStateChangeListeners: [],
+    appStateSnapshot: undefined,
     loggedIn: true,
     access_token: 'NONE',
     clientMutationId: 0,
@@ -411,6 +418,11 @@ function buildAPI(globalOptions, html, jar) {
     setOptions: setOptions.bind(null, globalOptions),
     getAppState: function getAppState() {
       return utils.getAppState(jar);
+    },
+    onAppStateChange: function onAppStateChange(listener) {
+      if (typeof listener === "function") {
+        ctx.appStateChangeListeners.push(listener);
+      }
     },
     isFullyReady: function isFullyReady() {
       return !!(ctx.mqttClient && ctx.mqttClient.connected);
@@ -441,6 +453,10 @@ function buildAPI(globalOptions, html, jar) {
   }
   // Keep fb_dtsg/jazoest fresh by refreshing at the next PH midnight (GMT+8).
   scheduleFbDtsgRefresh(api, ctx);
+
+  if (typeof globalOptions.onAppStateChange === "function") {
+    ctx.appStateChangeListeners.push(globalOptions.onAppStateChange);
+  }
 
   return [ctx, defaultFuncs, api];
 }
