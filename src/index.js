@@ -166,47 +166,6 @@ function checkAutoBehaviorCheckpoint(res, _jar, _appState, _globalOptions) {
   };
 }
 
-function getNextPhMidnightDelayMs() {
-  var now = new Date();
-  var nowUtcMs = now.getTime() + now.getTimezoneOffset() * 60 * 1000;
-  var phOffsetMs = 8 * 60 * 60 * 1000;
-  var phNow = new Date(nowUtcMs + phOffsetMs);
-  var nextPhMidnightUtcMs = Date.UTC(
-    phNow.getUTCFullYear(),
-    phNow.getUTCMonth(),
-    phNow.getUTCDate() + 1,
-    0,
-    0,
-    0,
-    0
-  ) - phOffsetMs;
-
-  return Math.max(1000, nextPhMidnightUtcMs - now.getTime());
-}
-
-function scheduleFbDtsgRefresh(api, ctx) {
-  if (ctx.refreshDtsgTimer) {
-    clearTimeout(ctx.refreshDtsgTimer);
-  }
-
-  if (typeof api.refreshFb_dtsg !== "function") {
-    return;
-  }
-
-  function queueNextRefresh() {
-    ctx.refreshDtsgTimer = setTimeout(function () {
-      api.refreshFb_dtsg(function () {});
-      queueNextRefresh();
-    }, getNextPhMidnightDelayMs());
-
-    if (ctx.refreshDtsgTimer && typeof ctx.refreshDtsgTimer.unref === "function") {
-      ctx.refreshDtsgTimer.unref();
-    }
-  }
-
-  queueNextRefresh();
-}
-
 function setOptions(globalOptions, options) {
   Object.keys(options).map(function (key) {
     switch (key) {
@@ -451,8 +410,8 @@ function buildAPI(globalOptions, html, jar) {
   if (typeof api.setMessageReactionMqtt !== "function") {
     api.setMessageReactionMqtt = api.setMessageReaction;
   }
-  // Keep fb_dtsg/jazoest fresh by refreshing at the next PH midnight (GMT+8).
-  scheduleFbDtsgRefresh(api, ctx);
+  // fb_dtsg auto-refresh removed: the token is fetched fresh at login and
+  // neither the MQTT nor the E2EE path depends on a daily refresh.
 
   if (typeof globalOptions.onAppStateChange === "function") {
     ctx.appStateChangeListeners.push(globalOptions.onAppStateChange);
