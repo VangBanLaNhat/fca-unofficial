@@ -32,6 +32,7 @@ var actionNames = [
   "getUserID",
   "getUserInfo",
   "handleMessageRequest",
+  "leaveGroup",
   "listenMqtt",
   "logout",
   "markAsDelivered",
